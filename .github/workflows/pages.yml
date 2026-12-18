@@ -1,0 +1,54 @@
+name: JobPort Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * *"
+      timezone: Europe/Berlin
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Refresh public job listings
+        run: |
+          if ! npm run scan; then
+            echo "::warning::Could not refresh job listings"
+            if [ "${{ github.event_name }}" = schedule ]; then exit 1; fi
+            echo '{"scan":null,"items":[]}' > jobs.json
+          fi
+      - run: mkdir public && cp index.html jobs.json THIRD_PARTY_NOTICES.txt public/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v4
