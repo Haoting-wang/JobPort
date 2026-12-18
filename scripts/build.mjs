@@ -12,7 +12,14 @@ const bundle = await build({
 });
 const css = await readFile("src/globals.css", "utf8");
 let notices = "";
-for (const pkg of ["react", "react-dom", "scheduler", "lucide-react"])
+for (const pkg of [
+  "react",
+  "react-dom",
+  "scheduler",
+  "lucide-react",
+  "fflate",
+  "pdfjs-dist",
+])
   notices +=
     pkg +
     "\n" +
