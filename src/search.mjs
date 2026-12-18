@@ -48,7 +48,7 @@ const regions = [
   ["北欧", "拉脱维亚", /latvia|riga/],
   ["北欧", "立陶宛", /lithuania|vilnius/],
 ];
-export function match(job, company, seen = Date.now()) {
+export function match(job, company, seen = Date.now(), broad = false) {
   const title = String(job.title || "").trim(),
     city = String(job.location?.name || "").trim();
   const desc = String(job.content || "")
@@ -74,24 +74,26 @@ export function match(job, company, seen = Date.now()) {
     )
   )
     return;
-  const field = [
+  const field =
     [
-      "供应链",
-      /supply chain|supply planning|demand plan|procurement|purchas|inventory|sourcing/i,
-    ],
-    [
-      "运输",
-      /transport|freight|shipping|carrier|fleet|dispatch|import.export|last mile|air cargo/i,
-    ],
-    ["仓储", /warehous|fulfil+ment|distribution center/i],
-    ["物流", /logistic|forwarding|distribution|order management/i],
-    ["运营", /operations?/i],
-  ].find((r) => r[1].test(title))?.[0];
+      [
+        "供应链",
+        /supply chain|supply planning|demand plan|procurement|purchas|inventory|sourcing/i,
+      ],
+      [
+        "运输",
+        /transport|freight|shipping|carrier|fleet|dispatch|import.export|last mile|air cargo/i,
+      ],
+      ["仓储", /warehous|fulfil+ment|distribution center/i],
+      ["物流", /logistic|forwarding|distribution|order management/i],
+      ["运营", /operations?/i],
+    ].find((r) => r[1].test(title))?.[0] || (broad ? "其他" : "");
   if (
     !field ||
-    /sales operations|marketing operations|people operations|revenue operations|security operations/i.test(
-      title,
-    )
+    (!broad &&
+      /sales operations|marketing operations|people operations|revenue operations|security operations/i.test(
+        title,
+      ))
   )
     return;
   const intern = /\bintern(ship)?\b|working student/i.test(title);
@@ -149,11 +151,27 @@ export function match(job, company, seen = Date.now()) {
       (other
         ? "原文也提到其他语言，请核实是否必需。"
         : "请核对工作语言、年限和工作许可。"),
+    ...(broad
+      ? {
+          excerpt: desc
+            .slice(
+              Math.max(
+                0,
+                desc.search(
+                  /qualifications|requirements|what you bring|your profile|what you.ll need|who you are/i,
+                ),
+              ),
+            )
+            .replace(/[\w.+-]+@[\w.-]+/g, "")
+            .slice(0, 650),
+        }
+      : {}),
     visa: "待核实",
   };
 }
 export async function scan(request = fetch, sources = boards) {
   const time = Date.now(),
+    catalog = new Map(),
     items = new Map(),
     failed = [];
   const queue = Object.entries(sources);
@@ -177,6 +195,8 @@ export async function scan(request = fetch, sources = boards) {
         for (const job of data.jobs) {
           const item = match(job, company, time);
           if (item) items.set(item.key, item);
+          const extra = match(job, company, time, true);
+          if (extra) catalog.set(extra.key, extra);
         }
       } catch {
         failed.push(company);
@@ -189,5 +209,6 @@ export async function scan(request = fetch, sources = boards) {
   return {
     scan: { time, total: items.size, failed },
     items: [...items.values()],
+    catalog: [...catalog.values()],
   };
 }

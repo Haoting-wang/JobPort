@@ -928,3 +928,169 @@ button:focus-visible {
     font-size: 13px;
   }
 }
+.actions .matchCV {
+  color: #5d38cf;
+  background: #f0ebff;
+  border-color: #d6c9ff;
+}
+.cv fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.cv .scan strong,
+.cv h3,
+.inlineCV {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cv .scan strong,
+.cv h3 {
+  color: #5334ba;
+}
+.cv .scan p {
+  font-size: 15px;
+  color: #44415e;
+}
+.cv h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-bottom: 4px;
+}
+.cv select {
+  font: inherit;
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid #dadceb;
+  padding: 9px;
+  background: white;
+  border-radius: 8px;
+  display: block;
+  height: 44px;
+}
+.cv .pickCV {
+  position: relative;
+  text-align: center;
+  padding: 20px;
+  background: #faf9ff;
+  border: 1px dashed #aa94fa;
+  border-radius: 14px;
+  cursor: pointer;
+  color: #5430c7;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pickCV svg {
+  display: block;
+  margin: 0 auto 6px;
+  width: 26px;
+  height: 26px;
+}
+.pickCV small {
+  display: block;
+}
+.pickCV input {
+  opacity: 0;
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+}
+.pickCV:focus-within {
+  outline: 2px solid #6746ed;
+}
+.cv .inlineCV {
+  align-items: flex-start;
+  line-height: 1.6;
+}
+.cv .inlineCV input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.cv details {
+  margin: 16px 0;
+  font-size: 14px;
+}
+.cv summary {
+  cursor: pointer;
+  color: var(--purple);
+}
+.cv pre {
+  max-height: 210px;
+  overflow: auto;
+  background: #f6f7fc;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 10px;
+}
+.cv .localMatch {
+  width: 100%;
+  margin: 14px 0 0;
+  height: 44px;
+}
+.cv .tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.cv .tokens span {
+  background: white;
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 14px;
+}
+.cv a {
+  white-space: normal;
+  height: auto;
+  min-height: 40px;
+  overflow-wrap: anywhere;
+}
+.cv button:disabled {
+  cursor: not-allowed;
+}
+.cv .lead {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  .heading {
+    flex-wrap: wrap;
+  }
+  .actions {
+    width: 100%;
+    gap: 6px;
+  }
+  .actions button {
+    flex: 1;
+    padding: 0 6px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  .actions em {
+    padding: 3px 4px;
+  }
+  .cv .grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 430px) {
+  .actions button {
+    font-size: 14px;
+  }
+  .actions button:nth-child(2) svg {
+    display: none;
+  }
+  .actions button svg {
+    width: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .actions button svg,
+  .actions em {
+    display: none;
+  }
+}

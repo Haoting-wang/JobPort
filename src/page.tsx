@@ -1,3 +1,5 @@
+import Resume from "./Resume";
+import { Sparkles } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import { scan } from "./search.mjs";
 import { read, write, restore } from "./store.mjs";
@@ -470,6 +472,8 @@ export default function Page() {
     scan: null | { time: number; total: number; failed?: string[] };
     items: Job[];
   }>({ scan: null, items: [] });
+  const [result, setResult] = useState(null);
+  const [catalog, setCatalog] = useState<Job[]>([]);
   const [feedError, setFeedError] = useState(false);
   const pair = (x: Job) => (
     <div className="pair">
@@ -485,6 +489,12 @@ export default function Page() {
   const [message, Z] = useState("");
   function showFeed(data) {
     if (!Array.isArray(data.items) || !data.scan) throw Error();
+    setCatalog(
+      (data.catalog || data.items).filter(
+        (x) =>
+          /^https:\/\//i.test(x.url) && x.seen > Date.now() - 14 * 86400000,
+      ),
+    );
     updateFeed({
       ...data,
       items: data.items.filter(
@@ -505,7 +515,10 @@ export default function Page() {
         const r = await fetch("./jobs.json", { cache: "no-store" });
         if (r.ok) {
           const data = await r.json();
-          if (data.scan && (!previous || data.scan.time > previous.scan.time))
+          if (
+            data.scan &&
+            (!previous?.catalog || data.scan.time > previous.scan.time)
+          )
             showFeed(data);
         }
       }
@@ -843,6 +856,16 @@ export default function Page() {
           )}
           <div className="actions">
             <button
+              className="matchCV"
+              onClick={() => {
+                refresh();
+                M("简历匹配");
+              }}
+            >
+              <Sparkles />
+              {result ? "匹配结果" : "简历匹配"}
+            </button>
+            <button
               onClick={() => {
                 refresh();
                 M("自动搜岗");
@@ -1153,7 +1176,23 @@ export default function Page() {
               <X />
             </button>
           </div>
-          {modal === "数据管理" ? (
+          {modal === "简历匹配" ? (
+            <>
+              <Resume
+                catalog={catalog.filter((x) => !hidden.includes(x.key))}
+                collect={collect}
+                seen={(x) =>
+                  !demo &&
+                  jobs.some((y) => y.url === x.url || y.sourceKey === x.key)
+                }
+                refreshJobs={run}
+                busy={working}
+                result={result}
+                setResult={setResult}
+              />
+              {message && <p>{message}</p>}
+            </>
+          ) : modal === "数据管理" ? (
             dataPanel
           ) : modal === "示例数据" ? (
             <>
