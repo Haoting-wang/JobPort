@@ -1,3 +1,5 @@
+import Share from "./Share";
+import { mergeJobs, readCommunity, cleanLink } from "./community.mjs";
 import Platforms from "./Platforms";
 import Resume from "./Resume";
 import { Sparkles } from "lucide-react";
@@ -7,7 +9,7 @@ import { read, write, restore } from "./store.mjs";
 const key = "jobport-v1:" + location.pathname.replace(/index[.]html$/, "");
 const local = location.protocol === "file:";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   LayoutDashboard,
   Columns3,
@@ -473,7 +475,40 @@ export default function Page() {
     items: Job[];
   }>({ scan: null, items: [] });
   const [result, setResult] = useState(null);
-  const [catalog, setCatalog] = useState<Job[]>([]);
+  const [enterprise, setCatalog] = useState<Job[]>([]);
+  const [community, setCommunity] = useState<Job[]>([]);
+  const [published, setPublished] = useState<Job[]>([]);
+  const [sharedState, setSharedState] = useState("正在读取社区职位…");
+  const [loadingShared, setLoadingShared] = useState(false);
+  const catalog = useMemo(
+    () => mergeJobs(enterprise, community),
+    [enterprise, community],
+  );
+  const sharedRef = useRef(false);
+  async function syncCommunity() {
+    if (sharedRef.current) return;
+    sharedRef.current = true;
+    setLoadingShared(true);
+    try {
+      const rows = await readCommunity();
+      setCommunity(rows);
+      setSharedState("社区更新于 " + new Date().toLocaleTimeString("zh-CN"));
+    } catch {
+      setSharedState(
+        "社区同步失败，可能受网络或 GitHub 访问频率限制。请稍后刷新，企业岗位仍可使用。",
+      );
+    } finally {
+      sharedRef.current = false;
+      setLoadingShared(false);
+    }
+  }
+  useEffect(() => {
+    syncCommunity();
+    const id = setInterval(() => {
+      if (!document.hidden) syncCommunity();
+    }, 300000);
+    return () => clearInterval(id);
+  }, []);
   const [feedError, setFeedError] = useState(false);
   const pair = (x: Job) => (
     <div className="pair">
@@ -515,6 +550,8 @@ export default function Page() {
         const r = await fetch("./jobs.json", { cache: "no-store" });
         if (r.ok) {
           const data = await r.json();
+          if (data.scan && Array.isArray(data.catalog))
+            setPublished(data.catalog);
           if (
             data.scan &&
             (!previous?.catalog || data.scan.time > previous.scan.time)
@@ -530,13 +567,14 @@ export default function Page() {
     refresh();
   }, []);
   async function run() {
+    syncCommunity();
     W(true);
     Z("");
     try {
       const result = await scan();
       for (const [key, old] of [
         ["items", feed.items],
-        ["catalog", catalog],
+        ["catalog", enterprise],
       ]) {
         result[key].push(
           ...old.filter(
@@ -1203,10 +1241,12 @@ export default function Page() {
           {modal === "简历匹配" ? (
             <>
               <Resume
+                sharedState={sharedState}
                 expand={(v) => {
                   T(v);
                   M("多平台搜索");
                 }}
+                published={[...published, ...community]}
                 catalog={catalog.filter((x) => !hidden.includes(x.key))}
                 collect={collect}
                 seen={(x) =>
@@ -1235,6 +1275,9 @@ export default function Page() {
             leads
           ) : modal === "多平台搜索" ? (
             <Platforms
+              syncCommunity={syncCommunity}
+              loadingShared={loadingShared}
+              sharedState={sharedState}
               term={term}
               T={T}
               catalog={catalog}
@@ -1405,6 +1448,17 @@ export default function Page() {
                   onChange={(e) => E({ ...j, notes: e.target.value })}
                 />
               </label>
+              {(!demo || !exists) && j.url && (
+                <Share
+                  job={j}
+                  known={[...published, ...community].some(
+                    (x) =>
+                      x.url === j.url ||
+                      (cleanLink(j.url) &&
+                        cleanLink(j.url) === cleanLink(x.url)),
+                  )}
+                />
+              )}
               <footer>
                 {exists && (
                   <button

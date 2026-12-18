@@ -1,3 +1,4 @@
+import Share from "./Share";
 import { useEffect, useRef, useState } from "react";
 import {
   FileUp,
@@ -15,6 +16,8 @@ import {
 } from "./profile.mjs";
 import { extract } from "./extract.mjs";
 export default function Resume({
+  published,
+  sharedState,
   expand,
   catalog,
   collect,
@@ -199,9 +202,15 @@ export default function Resume({
             {score != null && <em style={{ float: "right" }}>{score} / 100</em>}
             <strong>{job.title}</strong>
             <small>
-              {job.company} · {job.city} · {job.level}
+              {job.company} · {job.city} · {job.level} ·{" "}
+              {job.community ? "社区分享，待核实" : "企业同步"}
             </small>
             <p>{why}</p>
+            {published.some((x) => x.url === job.url) ? (
+              <small>已在共享库 · 评分与匹配理由仅自己可见</small>
+            ) : (
+              <Share job={job} known={false} />
+            )}
             {gap && <div>需核实 · {gap}</div>}
             <div className="extra">
               <button
@@ -327,7 +336,7 @@ export default function Resume({
           包含实习岗位
         </label>
         <div className="extra">
-          <b>企业职位库 {catalog.length} 条</b>
+          <b>共享职位库 {catalog.length} 条</b>
           <button
             onClick={() => {
               change();
@@ -340,7 +349,8 @@ export default function Resume({
         </div>
         <small>
           按地点和关键词初筛出 {rows.length} 条，最多 32
-          条。职位库来自公开招聘源，涵盖物流及其他方向。
+          条。企业和社区公开岗位均参与个人匹配。社区信息未经核实。简历和评分不会写入共享库。
+          {sharedState}
         </small>
         <button
           className="localMatch"
