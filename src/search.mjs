@@ -64,9 +64,12 @@ export function match(job, company, seen = Date.now(), broad = false) {
     )
   )
     return;
-  const place = regions.find((r) =>
-    new RegExp("\\b(?:" + r[2].source + ")\\b", "i").test(city),
-  );
+  if (!title) return;
+  const place = job.cnLevel
+    ? ["中国", "中国"]
+    : regions.find((r) =>
+        new RegExp("\\b(?:" + r[2].source + ")\\b", "i").test(city),
+      );
   if (
     !place ||
     /\b(senior|sr|head|director|principal|lead|vp|staff|chief|iii)\b/i.test(
@@ -78,15 +81,15 @@ export function match(job, company, seen = Date.now(), broad = false) {
     [
       [
         "供应链",
-        /supply chain|supply planning|demand plan|procurement|purchas|inventory|sourcing/i,
+        /供应链|采购|库存|物料计划|supply chain|supply planning|demand plan|procurement|purchas|inventory|sourcing/i,
       ],
       [
         "运输",
-        /transport|freight|shipping|carrier|fleet|dispatch|import.export|last mile|air cargo/i,
+        /运输|货运|transport|freight|shipping|carrier|fleet|dispatch|import.export|last mile|air cargo/i,
       ],
-      ["仓储", /warehous|fulfil+ment|distribution center/i],
-      ["物流", /logistic|forwarding|distribution|order management/i],
-      ["运营", /operations?/i],
+      ["仓储", /仓储|仓库|warehous|fulfil+ment|distribution center/i],
+      ["物流", /物流|logistic|forwarding|distribution|order management/i],
+      ["运营", /运营|operations?/i],
     ].find((r) => r[1].test(title))?.[0] || (broad ? "其他" : "");
   if (
     !field ||
@@ -96,6 +99,32 @@ export function match(job, company, seen = Date.now(), broad = false) {
       ))
   )
     return;
+  if (job.cnLevel) {
+    if (!broad || /高级|经理|总监|负责人|\b(manager|owner)\b/i.test(title))
+      return;
+    return {
+      key: url,
+      url,
+      company,
+      city,
+      country: "中国",
+      area: "中国",
+      title,
+      seen,
+      field,
+      level: { associate: "未注明", internship: "实习", entry_level: "初级" }[
+        job.cnLevel
+      ],
+      lang: "待核实",
+      de: "未注明",
+      visa: "待核实",
+      excerpt: "",
+      reason:
+        "企业招聘页 · SmartRecruiters · " +
+        job.cnLevel +
+        "，请核实语言、经验和资格要求。",
+    };
+  }
   const intern = /\bintern(ship)?\b|working student/i.test(title);
   const junior =
     /\b(jr|junior|graduate|trainee|entry.level|apprentice|assistant|associate|coordinator|planner|clerk|specialist|analyst)\b/i.test(
@@ -147,7 +176,9 @@ export function match(job, company, seen = Date.now(), broad = false) {
     lang: "英语（待核实）",
     de: optional ? "德语加分" : "未注明",
     reason:
-      "根据岗位名称和招聘原文初筛。" +
+      "企业招聘页 · " +
+      (job.provider || "Greenhouse") +
+      " · 根据岗位名称和招聘原文初筛。" +
       (other
         ? "原文也提到其他语言，请核实是否必需。"
         : "请核对工作语言、年限和工作许可。"),
@@ -169,7 +200,10 @@ export function match(job, company, seen = Date.now(), broad = false) {
     visa: "待核实",
   };
 }
-export async function scan(request = fetch, sources = boards) {
+export async function scan(
+  request = fetch,
+  sources = { ...boards, ...extraBoards },
+) {
   const time = Date.now(),
     catalog = new Map(),
     items = new Map(),
@@ -179,18 +213,13 @@ export async function scan(request = fetch, sources = boards) {
     while (queue.length) {
       const [id, company] = queue.shift();
       try {
-        const r = await request(
-          "https://boards-api.greenhouse.io/v1/boards/" +
-            encodeURIComponent(id) +
-            "/jobs?content=true",
-          {
-            signal: AbortSignal.timeout(15000),
-            credentials: "omit",
-            referrerPolicy: "no-referrer",
-          },
-        );
+        const r = await request(boardURL(id), {
+          signal: AbortSignal.timeout(15000),
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+        });
         if (!r.ok) throw Error("HTTP " + r.status);
-        const data = await r.json();
+        const data = { jobs: normalize(id, await r.json()) };
         if (!Array.isArray(data.jobs)) throw Error("invalid board");
         for (const job of data.jobs) {
           const item = match(job, company, time);
@@ -211,4 +240,82 @@ export async function scan(request = fetch, sources = boards) {
     items: [...items.values()],
     catalog: [...catalog.values()],
   };
+}
+
+export const extraBoards = {
+  "ashby:lovable": "Lovable",
+  "ashby:Helsing": "Helsing",
+  "ashby:n8n": "n8n",
+  "ashby:enpal": "Enpal",
+  "lever:emma-sleep": "Emma Sleep",
+  "lever:farfetch": "Farfetch",
+  "smart:BoschGroup": "博世中国",
+};
+export function boardURL(id) {
+  const [type, slug] = id.split(":");
+  const s = encodeURIComponent(slug);
+  if (type === "ashby")
+    return "https://api.ashbyhq.com/posting-api/job-board/" + s;
+  if (type === "lever")
+    return "https://api.lever.co/v0/postings/" + s + "?mode=json";
+  if (type === "smart")
+    return (
+      "https://api.smartrecruiters.com/v1/companies/" +
+      s +
+      "/postings?country=cn&limit=100"
+    );
+  return (
+    "https://boards-api.greenhouse.io/v1/boards/" +
+    encodeURIComponent(id) +
+    "/jobs?content=true"
+  );
+}
+export function normalize(id, data) {
+  if (id.startsWith("ashby:"))
+    return data.jobs
+      .filter((x) => x.isListed !== false)
+      .map((x) => ({
+        id: x.id,
+        title: x.title,
+        location: { name: x.location },
+        absolute_url: x.jobUrl,
+        content: x.descriptionPlain || x.descriptionHtml,
+        provider: "Ashby",
+      }));
+  if (id.startsWith("lever:"))
+    return data.map((x) => ({
+      id: x.id,
+      title: x.text,
+      location: { name: x.categories?.location },
+      absolute_url: x.hostedUrl,
+      content: [
+        x.descriptionPlain,
+        ...(x.lists || []).map((a) => a.content),
+        x.additionalPlain,
+      ].join(" "),
+      provider: "Lever",
+    }));
+  if (id.startsWith("smart:"))
+    return data.content
+      .filter(
+        (x) =>
+          x.location?.country === "cn" &&
+          /^\d+$/.test(x.id) &&
+          ["associate", "entry_level", "internship"].includes(
+            x.experienceLevel?.id,
+          ),
+      )
+      .map((x) => ({
+        id: x.id,
+        title: x.name,
+        location: { name: x.location.city || "中国" },
+        absolute_url:
+          "https://jobs.smartrecruiters.com/" +
+          encodeURIComponent(id.split(":")[1]) +
+          "/" +
+          x.id,
+        cnLevel: x.experienceLevel.id,
+        provider: "SmartRecruiters",
+      }));
+  return data.jobs;
 }

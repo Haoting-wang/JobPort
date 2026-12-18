@@ -15,6 +15,7 @@ import {
 } from "./profile.mjs";
 import { extract } from "./extract.mjs";
 export default function Resume({
+  expand,
   catalog,
   collect,
   seen,
@@ -172,22 +173,13 @@ export default function Resume({
         </div>
         {result.keywords.length > 0 && (
           <>
-            <b>扩展搜索 · LinkedIn</b>
-            <small>点击后将职位关键词发送到 LinkedIn。</small>
+            <b>扩展搜索 · 多平台</b>
+            <small>选择关键词预填搜索框，再选择招聘平台。</small>
             <div className="extra">
               {result.keywords.map((v, i) => (
-                <a
-                  key={i}
-                  href={
-                    "https://www.linkedin.com/jobs/search/?f_E=2&location=Europe&keywords=" +
-                    encodeURIComponent(v)
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                >
+                <button key={i} onClick={() => expand(v)}>
                   {v}
-                  <ExternalLink />
-                </a>
+                </button>
               ))}
             </div>
           </>
@@ -335,7 +327,7 @@ export default function Resume({
           包含实习岗位
         </label>
         <div className="extra">
-          <b>欧洲职位库 {catalog.length} 条</b>
+          <b>企业职位库 {catalog.length} 条</b>
           <button
             onClick={() => {
               change();

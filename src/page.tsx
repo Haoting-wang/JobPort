@@ -1,3 +1,4 @@
+import Platforms from "./Platforms";
 import Resume from "./Resume";
 import { Sparkles } from "lucide-react";
 import { createRoot } from "react-dom/client";
@@ -39,7 +40,7 @@ const stages = ["待投递", "已投递", "面试中", "已录用", "已结束"]
   fields = ["物流", "供应链", "运输", "仓储", "运营", "其他"],
   levels = ["初级", "实习", "中高级", "未注明"],
   german = ["无需德语", "德语加分", "要求德语", "未注明"],
-  areas = ["西欧", "中欧", "北欧", "南欧", "东欧", "其他地区"];
+  areas = ["西欧", "中欧", "北欧", "南欧", "东欧", "中国", "其他地区"];
 const menus = ["职位总览", "申请看板", "面试准备", "跟进提醒"],
   icons = [LayoutDashboard, Columns3, NotebookPen, Bell];
 const day = (offset = 0) => {
@@ -366,8 +367,7 @@ export default function Page() {
     [sort, S] = useState("偏好优先"),
     [error, A] = useState(""),
     [more, H] = useState(false),
-    [term, T] = useState("Logistics"),
-    [place, L] = useState("Europe");
+    [term, T] = useState("Logistics");
   useEffect(() => {
     try {
       const x = read(localStorage, key);
@@ -446,7 +446,7 @@ export default function Page() {
                 : k === "status" && v === "累计已投递"
                   ? sent.includes(x)
                   : k === "area" && v === "欧洲"
-                    ? x.area !== "其他地区"
+                    ? x.area !== "其他地区" && x.area !== "中国"
                     : x[k] === v),
     ),
   );
@@ -534,6 +534,18 @@ export default function Page() {
     Z("");
     try {
       const result = await scan();
+      for (const [key, old] of [
+        ["items", feed.items],
+        ["catalog", catalog],
+      ]) {
+        result[key].push(
+          ...old.filter(
+            (x) =>
+              result.scan.failed.includes(x.company) &&
+              x.seen > Date.now() - 14 * 86400000,
+          ),
+        );
+      }
       showFeed(result);
       try {
         localStorage.setItem(key + "cache", JSON.stringify(result));
@@ -541,7 +553,9 @@ export default function Page() {
         Z("本次结果仅在当前页面显示。");
       }
     } catch {
-      Z("无法直连招聘源。原有结果已保留，可用手动搜索或运行 GitHub Actions。");
+      Z(
+        "无法直连招聘源。原有结果已保留，可用多平台搜索或运行 GitHub Actions。",
+      );
     } finally {
       W(false);
     }
@@ -686,13 +700,14 @@ export default function Page() {
         <button className="primary" disabled={working} onClick={run}>
           {working ? "搜索中…" : "立即搜岗"}
         </button>
-        <button onClick={() => M("手动搜索")}>
+        <button onClick={() => M("多平台搜索")}>
           <Search />
-          手动搜索
+          多平台搜索
         </button>
       </div>
       <small>
-        立即搜岗会从浏览器读取 Greenhouse 公开招聘信息。不会上传求职记录。
+        立即搜岗会从浏览器读取 Greenhouse、Ashby、Lever 和 SmartRecruiters
+        的公开招聘信息。不会上传求职记录。
       </small>
       {message && <p>{message}</p>}
       {feed.scan?.failed?.length > 0 && (
@@ -855,6 +870,15 @@ export default function Page() {
             </button>
           )}
           <div className="actions">
+            <button
+              onClick={() => {
+                refresh();
+                M("多平台搜索");
+              }}
+            >
+              <Search />
+              多平台搜索
+            </button>
             <button
               className="matchCV"
               onClick={() => {
@@ -1179,6 +1203,10 @@ export default function Page() {
           {modal === "简历匹配" ? (
             <>
               <Resume
+                expand={(v) => {
+                  T(v);
+                  M("多平台搜索");
+                }}
                 catalog={catalog.filter((x) => !hidden.includes(x.key))}
                 collect={collect}
                 seen={(x) =>
@@ -1205,64 +1233,37 @@ export default function Page() {
             </>
           ) : modal === "自动搜岗" ? (
             leads
-          ) : modal === "手动搜索" ? (
-            <>
-              <p>
-                选择方向和地区，前往招聘平台查看最新职位。找到合适的岗位后，可复制链接回到这里添加。
-              </p>
-              <label>
-                英文关键词
-                <input value={term} onChange={(e) => T(e.target.value)} />
-              </label>
-              <div className="extra">
-                {[
-                  "Logistics",
-                  "Supply Chain",
-                  "Transport",
-                  "Warehouse",
-                  "Operations",
-                ].map((x) => (
-                  <button
-                    className={x === term ? "chosen" : ""}
-                    key={x}
-                    onClick={() => T(x)}
-                  >
-                    {x}
-                  </button>
-                ))}
-              </div>
-              <label>
-                国家或城市（英文）
-                <input value={place} onChange={(e) => L(e.target.value)} />
-              </label>
-              <p>默认搜索英语初级岗位，请在原文核实德语和签证要求。</p>
-              <div className="extra">
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  href={
-                    "https://www.linkedin.com/jobs/search/?f_E=2&keywords=" +
-                    encodeURIComponent(term + " English") +
-                    "&location=" +
-                    encodeURIComponent(place)
-                  }
-                >
-                  LinkedIn 职位 <ExternalLink />
-                </a>
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  href={
-                    "https://www.google.com/search?q=" +
-                    encodeURIComponent(
-                      term + " junior jobs English speaking " + place,
-                    )
-                  }
-                >
-                  Google 搜索 <ExternalLink />
-                </a>
-              </div>
-            </>
+          ) : modal === "多平台搜索" ? (
+            <Platforms
+              term={term}
+              T={T}
+              catalog={catalog}
+              feed={feed}
+              collect={collect}
+              working={working}
+              run={run}
+              message={message}
+              seen={(x) =>
+                !demo &&
+                jobs.some((y) => y.url === x.url || y.sourceKey === x.key)
+              }
+              add={({ url, source, china }) => {
+                const old = !demo && jobs.find((y) => y.url === url);
+                if (old) return edit(old);
+                E({
+                  ...blank(),
+                  url,
+                  area: china ? "中国" : "其他地区",
+                  country: china ? "中国" : "",
+                  lang: "待核实",
+                  level: "未注明",
+                  field: "其他",
+                  sourceInfo: "来源 · " + source,
+                  next: "核实岗位要求",
+                });
+                M("添加职位");
+              }}
+            />
           ) : modal === "选择职位" ||
             (modal === "职位对比" && selected.length < 2) ? (
             <>

@@ -1094,3 +1094,47 @@ button:focus-visible {
     display: none;
   }
 }
+.portals {
+  overflow-wrap: anywhere;
+}
+.portals select {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+}
+.portals .extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.portals .extra a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 9px;
+  color: var(--purple);
+}
+.portals .extra a:hover {
+  background: #f4f2ff;
+}
+@media (max-width: 1000px) {
+  .heading {
+    flex-wrap: wrap;
+  }
+  .actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .actions button {
+    padding: 0 4px;
+  }
+}
