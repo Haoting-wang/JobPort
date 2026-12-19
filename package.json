@@ -12,6 +12,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
     "esbuild": "^0.28.2",
     "fflate": "0.8.4",
     "lucide-react": "^1.94.0",
