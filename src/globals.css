@@ -1138,3 +1138,25 @@ button:focus-visible {
     padding: 0 4px;
   }
 }
+.accountBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #625c77;
+  padding: 10px 0 15px;
+  overflow-wrap: anywhere;
+}
+.accountBar > span:first-child {
+  margin-right: auto;
+}
+.accountBar button {
+  padding: 5px 12px;
+  min-height: 34px;
+  color: #5736be;
+  font-size: 13px;
+}
+.accountDialog {
+  max-width: min(440px, 94vw);
+}

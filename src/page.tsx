@@ -1,3 +1,5 @@
+import Account from "./Account";
+import { loadCloud, saveCloud } from "./cloud.mjs";
 import Share from "./Share";
 import { mergeJobs, readCommunity, cleanLink } from "./community.mjs";
 import Platforms from "./Platforms";
@@ -63,163 +65,6 @@ const blank = (): Job => ({
   area: "中欧",
   field: fields[0],
 });
-function samples() {
-  return [
-    [
-      "Logistics Coordinator",
-      "DHL",
-      "德国",
-      "波恩",
-      "中欧",
-      0,
-      0,
-      42000,
-      "完善英文简历",
-    ],
-    [
-      "Supply Chain Analyst",
-      "Maersk",
-      "丹麦",
-      "哥本哈根",
-      "北欧",
-      1,
-      1,
-      51000,
-      "邮件跟进申请",
-    ],
-    [
-      "Transport Planner",
-      "DSV",
-      "荷兰",
-      "鹿特丹",
-      "西欧",
-      2,
-      2,
-      45000,
-      "准备一面",
-    ],
-    [
-      "Operations Specialist",
-      "Amazon",
-      "德国",
-      "柏林",
-      "中欧",
-      4,
-      1,
-      48000,
-      "等待 HR 回复",
-    ],
-    [
-      "Supply Chain Trainee",
-      "Unilever",
-      "荷兰",
-      "阿姆斯特丹",
-      "西欧",
-      1,
-      0,
-      40000,
-      "撰写求职信",
-    ],
-    [
-      "Logistics Specialist",
-      "Kuehne+Nagel",
-      "德国",
-      "汉堡",
-      "中欧",
-      0,
-      2,
-      46000,
-      "复习运输案例",
-    ],
-    [
-      "Warehouse Coordinator",
-      "IKEA",
-      "瑞典",
-      "马尔默",
-      "北欧",
-      3,
-      0,
-      41000,
-      "核对居留要求",
-    ],
-    [
-      "Junior Transport Coordinator",
-      "DB Schenker",
-      "德国",
-      "埃森",
-      "中欧",
-      2,
-      1,
-      43000,
-      "联系招聘团队",
-    ],
-    [
-      "Logistics Assistant",
-      "FedEx",
-      "比利时",
-      "列日",
-      "西欧",
-      0,
-      0,
-      39000,
-      "更新简历",
-    ],
-    [
-      "Supply Planner",
-      "Henkel",
-      "德国",
-      "杜塞尔多夫",
-      "中欧",
-      1,
-      4,
-      47000,
-      "记录反馈",
-    ],
-    [
-      "Operations Trainee",
-      "Picnic",
-      "荷兰",
-      "乌得勒支",
-      "西欧",
-      4,
-      1,
-      41000,
-      "等待回复",
-    ],
-    [
-      "Warehouse Planner",
-      "CEVA Logistics",
-      "法国",
-      "巴黎",
-      "西欧",
-      3,
-      0,
-      38000,
-      "核对岗位要求",
-    ],
-  ].map(
-    ([title, company, country, city, area, f, s, p, next], i) =>
-      ({
-        ...blank(),
-        title,
-        company,
-        country,
-        city,
-        area,
-        field: fields[+f],
-        status: stages[+s],
-        salary: String(p),
-        next,
-        date: s ? day(-i - 2) : "",
-        remind: [1, 2, 7].includes(i) ? day(i === 1 ? 0 : i === 2 ? 1 : 3) : "",
-        de: german[i === 3 ? 1 : i === 7 ? 2 : 0],
-        lang: i === 7 ? "英语、德语" : "英语",
-        notes: s === 2 ? "准备英文自我介绍，复盘一次运输延误处理案例。" : "",
-        visa: "待确认",
-        start: "可协商",
-      }) as Job,
-  );
-}
 function Art({ n }: { n: number }) {
   return (
     <svg
@@ -357,7 +202,7 @@ const stamp = (j: Job) => (
   <span className={"pill p" + stages.indexOf(j.status)}>{j.status}</span>
 );
 
-export default function Page() {
+export default function Page({ user, db, account }) {
   const [jobs, J] = useState<Job[]>([]),
     [rev, R] = useState(-1),
     [page, P] = useState(0),
@@ -370,17 +215,68 @@ export default function Page() {
     [error, A] = useState(""),
     [more, H] = useState(false),
     [term, T] = useState("Logistics");
-  useEffect(() => {
+  const [sync, Syn] = useState(""),
+    [hidden, hide] = useState<string[]>([]);
+  const [legacy, setLegacy] = useState(false);
+  const generation = useRef(0);
+  const current = useRef({ busy, modal, rev });
+  current.current = { busy, modal, rev };
+  const guestKey = key + "guest-v2";
+  async function reload() {
+    if (current.current.busy || current.current.modal) return;
+    const token = ++generation.current;
     try {
-      const x = read(localStorage, key);
-      J(x.jobs ?? samples());
-      R(x.rev);
+      const x = db
+        ? await loadCloud(db, user.id)
+        : read(sessionStorage, guestKey);
+      if (
+        generation.current !== token ||
+        current.current.modal ||
+        current.current.busy
+      )
+        return;
+      if (x.rev >= current.current.rev) {
+        J(x.jobs ?? []);
+        R(x.rev);
+        hide(
+          db
+            ? x.hidden
+            : JSON.parse(sessionStorage.getItem(guestKey + "hidden") || "[]"),
+        );
+        A("");
+        if (db) Syn("已同步 " + new Date().toLocaleTimeString("zh-CN"));
+      }
     } catch {
-      A("此浏览器无法读取本地数据。请允许网站存储，或使用普通窗口打开。");
+      if (token !== generation.current) return;
+      if (current.current.rev < 0)
+        A("无法读取工作台，请检查网络或浏览器存储后重试。");
+      Syn("未同步，请重试");
     }
+  }
+  useEffect(() => {
+    if (!db) {
+      try {
+        setLegacy(!!localStorage.getItem(key));
+      } catch {}
+      return;
+    }
+    const check = () => {
+      if (!document.hidden) reload();
+    };
+    const timer = setInterval(check, 30000);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      generation.current++;
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
   }, []);
-  const demo = rev === 0,
-    selected = jobs.filter((x) => chosen.includes(x.id)),
+  useEffect(() => {
+    if (!modal && rev < 0) reload();
+  }, [modal]);
+  const selected = jobs.filter((x) => chosen.includes(x.id)),
     exists = jobs.some((x) => x.id === j.id);
   const reset = () => {
     F({});
@@ -393,15 +289,15 @@ export default function Page() {
   };
   async function save(list: Job[], real = false) {
     if (busy || rev < 0) return;
-    if (demo && !real) {
-      J(list);
-      M("");
-      C([]);
-      return;
-    }
     B(true);
+    generation.current++;
     try {
-      R(write(localStorage, key, rev, list));
+      R(
+        db
+          ? await saveCloud(db, user.id, rev, list, hidden)
+          : write(sessionStorage, guestKey, rev, list),
+      );
+      if (db) Syn("已保存到云端");
       J(list);
       M("");
       C([]);
@@ -519,7 +415,7 @@ export default function Page() {
       </div>
     </div>
   );
-  const [hidden, hide] = useState<string[]>([]);
+
   const [working, W] = useState(false);
   const [message, Z] = useState("");
   function showFeed(data) {
@@ -541,7 +437,6 @@ export default function Page() {
   }
   async function refresh() {
     try {
-      hide(JSON.parse(localStorage.getItem(key + "hidden") || "[]"));
       const previous = JSON.parse(
         localStorage.getItem(key + "cache") || "null",
       );
@@ -598,22 +493,35 @@ export default function Page() {
       W(false);
     }
   }
-  function dismiss(id: string) {
-    if (!confirm("忽略这条推荐？可在数据管理中恢复。")) return;
+  async function changeHidden(next) {
+    if (rev < 0 || busy) return;
+    generation.current++;
+    B(true);
     try {
-      const next = [...hidden, id];
-      localStorage.setItem(key + "hidden", JSON.stringify(next));
+      if (db) {
+        R(await saveCloud(db, user.id, rev, jobs, next));
+        Syn("已保存到云端");
+      } else sessionStorage.setItem(guestKey + "hidden", JSON.stringify(next));
       hide(next);
-    } catch {
-      alert("本地存储不可用");
+    } catch (e) {
+      alert(String(e));
+    } finally {
+      B(false);
     }
   }
-  function backup() {
+  function dismiss(id: string) {
+    if (confirm("忽略这条推荐？可在数据管理中恢复。"))
+      changeHidden([...hidden, id]);
+  }
+  function backup(list = jobs) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
-      new Blob([JSON.stringify({ format: "jobport-v1", jobs }, null, 2)], {
-        type: "application/json",
-      }),
+      new Blob(
+        [JSON.stringify({ format: "jobport-v1", jobs: list }, null, 2)],
+        {
+          type: "application/json",
+        },
+      ),
     );
     a.download = "jobport-private-" + day() + ".json";
     a.click();
@@ -636,18 +544,30 @@ export default function Page() {
   const dataPanel = (
     <>
       <p>
-        记录仅保存在当前浏览器。换设备、清理浏览器或切换网址前，请先导出备份。请勿将备份上传到公开仓库。
+        {db
+          ? "职位、跟进和忽略列表与当前账号同步。"
+          : "访客记录仅在此标签页保存。关闭前请导出，登录后可手动导入。"}
+        请勿将备份上传到公开仓库。
       </p>
       <div className="extra">
-        <button disabled={demo || rev < 1} onClick={backup}>
+        {legacy && !db && (
+          <button
+            onClick={() => {
+              if (
+                confirm(
+                  "此设备有旧版数据。仅在这是你的私人设备且记录属于你时导出，导出不会自动上传。",
+                )
+              )
+                backup(read(localStorage, key).jobs || []);
+            }}
+          >
+            导出旧版本机记录
+          </button>
+        )}
+        <button disabled={rev < 1} onClick={() => backup()}>
           导出求职记录
         </button>
-        <button
-          onClick={() => {
-            localStorage.removeItem(key + "hidden");
-            hide([]);
-          }}
-        >
+        <button onClick={() => changeHidden([])}>
           恢复已忽略的推荐（{hidden.length}）
         </button>
       </div>
@@ -663,7 +583,7 @@ export default function Page() {
         />
       </label>
       <p>
-        当前为{demo ? "示例模式" : jobs.length + " 条个人记录"}
+        当前为{jobs.length + " 条个人记录"}
         。仅在你确认后打开外部申请链接，本站不会提交申请或发送邮件。
       </p>
     </>
@@ -672,7 +592,6 @@ export default function Page() {
     .filter((x) => !hidden.includes(x.key))
     .filter(
       (x) =>
-        demo ||
         !jobs.some(
           (y) =>
             y.url === x.url ||
@@ -838,7 +757,9 @@ export default function Page() {
 
   const empty = (
     <section className="empty">
-      暂无符合条件的职位
+      {jobs.length
+        ? "暂无符合条件的职位"
+        : "工作台还是空的，添加第一个职位开始跟进"}
       <button
         onClick={() => {
           go(0);
@@ -899,14 +820,19 @@ export default function Page() {
         </div>
       </header>
       <main className="wrap">
+        <div className="accountBar">
+          {account}
+          {(db || error) && (
+            <>
+              <small role="status">{sync}</small>
+              <button disabled={busy} onClick={reload}>
+                刷新同步
+              </button>
+            </>
+          )}
+        </div>
         <div className="heading">
           <h1>{menus[page]}</h1>
-          {demo && (
-            <button className="demo" onClick={() => M("示例数据")}>
-              示例数据
-              <ChevronDown size={14} />
-            </button>
-          )}
           <div className="actions">
             <button
               onClick={() => {
@@ -1213,7 +1139,10 @@ export default function Page() {
           </>
         )}
         <div className="privacy">
-          <span>数据保存在此浏览器 · 不会自动投递</span>
+          <span>
+            {db ? "个人工作台 · 云端保存" : "访客模式 · 标签页内保存"} ·
+            不会自动投递
+          </span>
           <button className="link" onClick={() => M("数据管理")}>
             备份与恢复
           </button>
@@ -1250,7 +1179,6 @@ export default function Page() {
                 catalog={catalog.filter((x) => !hidden.includes(x.key))}
                 collect={collect}
                 seen={(x) =>
-                  !demo &&
                   jobs.some((y) => y.url === x.url || y.sourceKey === x.key)
                 }
                 refreshJobs={run}
@@ -1262,15 +1190,6 @@ export default function Page() {
             </>
           ) : modal === "数据管理" ? (
             dataPanel
-          ) : modal === "示例数据" ? (
-            <>
-              <p>
-                当前展示虚构的职位和进度，仅供体验。示例修改不会保存。添加第一条真实职位时，系统会移除全部示例。
-              </p>
-              <button className="primary" onClick={() => save([], true)}>
-                清空示例，开始使用
-              </button>
-            </>
           ) : modal === "自动搜岗" ? (
             leads
           ) : modal === "多平台搜索" ? (
@@ -1287,11 +1206,10 @@ export default function Page() {
               run={run}
               message={message}
               seen={(x) =>
-                !demo &&
                 jobs.some((y) => y.url === x.url || y.sourceKey === x.key)
               }
               add={({ url, source, china }) => {
-                const old = !demo && jobs.find((y) => y.url === url);
+                const old = jobs.find((y) => y.url === url);
                 if (old) return edit(old);
                 E({
                   ...blank(),
@@ -1389,18 +1307,11 @@ export default function Page() {
                 save(
                   exists
                     ? jobs.map((x) => (x.id === j.id ? j : x))
-                    : [j, ...(demo ? [] : jobs)],
+                    : [j, ...jobs],
                   !exists,
                 );
               }}
             >
-              {demo && (
-                <p>
-                  {exists
-                    ? "示例职位 · 修改仅供体验"
-                    : "保存后将移除全部示例，开始记录真实申请。"}
-                </p>
-              )}
               <div className="grid">
                 {input("title", "职位名称", "text", true)}
                 {input("company", "公司", "text", true)}
@@ -1448,7 +1359,7 @@ export default function Page() {
                   onChange={(e) => E({ ...j, notes: e.target.value })}
                 />
               </label>
-              {(!demo || !exists) && j.url && (
+              {j.url && (
                 <Share
                   job={j}
                   known={[...published, ...community].some(
@@ -1489,4 +1400,6 @@ export default function Page() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<Page />);
+createRoot(document.getElementById("root")!).render(
+  <Account Workspace={Page} />,
+);
