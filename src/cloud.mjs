@@ -1,7 +1,7 @@
 import { restore } from "./store.mjs";
 // Only a project URL and a publishable key belong in the static site.
-export const projectURL = "";
-export const publicKey = "";
+export const projectURL = "https://hsexbeleeruizyavdvkv.supabase.co";
+export const publicKey = "sb_publishable_mQeYR2hwuu45znRUnP2Fkg_Qa0rb3yH";
 export function configured(url, key) {
   return (
     /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) &&

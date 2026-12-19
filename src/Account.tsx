@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { configured, projectURL, publicKey } from "./cloud.mjs";
 const enabled =
-  configured(projectURL, publicKey) && location.protocol === "https:";
+  configured(projectURL, publicKey) &&
+  location.origin === "https://haoting-wang.github.io" &&
+  /^\/JobPort\/(index\.html)?$/.test(location.pathname);
 const authKey = enabled
   ? sessionStorage.getItem("jobport-auth-tab") ||
     "jobport-" + crypto.randomUUID()
@@ -55,17 +57,19 @@ export default function Account({ Workspace }) {
           : await db.auth.signInWithPassword(credentials);
       if (error) {
         A(
-          error.status === 429
-            ? "邮件或登录请求过多，请稍后重试。"
-            : mode === "注册"
-              ? "注册未完成。请检查邮箱格式、密码强度和邮件服务。"
-              : "登录失败，请检查邮箱、密码及邮箱验证状态。",
+          error.code === "email_address_not_authorized"
+            ? "当前邮件服务只允许项目团队邮箱注册，其他用户请先使用访客模式。"
+            : error.status === 429
+              ? "邮件或登录请求过多，请稍后重试。"
+              : mode === "注册"
+                ? "注册未完成。请检查邮箱格式、密码强度和邮件服务。"
+                : "登录失败，请检查邮箱、密码及邮箱验证状态。",
         );
         return;
       }
       if (!data.session) {
         M("登录");
-        A("如收到验证邮件，请打开链接完成验证，再回到这里登录。");
+        A("如收到验证邮件，请点击确认链接后回到这个页面，用邮箱密码登录。");
       }
     } catch {
       A("连接失败，请稍后重试。");
