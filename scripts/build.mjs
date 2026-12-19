@@ -25,6 +25,24 @@ for (const pkg of [
     "\n" +
     (await readFile("node_modules/" + pkg + "/LICENSE", "utf8")) +
     "\n";
+for (const pkg of [
+  "@supabase/supabase-js",
+  "@supabase/auth-js",
+  "@supabase/postgrest-js",
+  "@supabase/storage-js",
+  "@supabase/functions-js",
+  "@supabase/realtime-js",
+  "@supabase/phoenix",
+  "iceberg-js",
+  "tslib",
+]) {
+  const ext = pkg === "tslib" ? ".txt" : pkg.endsWith("phoenix") ? ".md" : "";
+  notices +=
+    pkg +
+    "\n" +
+    (await readFile("node_modules/" + pkg + "/LICENSE" + ext, "utf8")) +
+    "\n";
+}
 await writeFile("THIRD_PARTY_NOTICES.txt", notices);
 await writeFile(
   "index.html",
